@@ -1,3 +1,5 @@
+use crate::benchmark::metrics::{calculate_metrics, ConfusionMatrix};
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct FPMeasurementReport {
     pub total_samples: usize,
@@ -7,6 +9,10 @@ pub struct FPMeasurementReport {
     pub false_negatives: usize,
     pub precision: f64,
     pub recall: f64,
+    pub f1_score: f64,
+    pub accuracy: f64,
+    pub specificity: f64,
+    pub balanced_accuracy: f64,
     pub fp_rate: f64,
 }
 
@@ -50,61 +56,40 @@ impl BenchmarkSample for (String, bool) {
 pub struct FPMeasurementEngine;
 
 impl FPMeasurementEngine {
-    pub fn evaluate<T, F>(samples: &Vec<T>, analyzer: F) -> FPMeasurementReport
+    pub fn evaluate<T, F>(samples: &[T], analyzer: F) -> FPMeasurementReport
     where
         T: BenchmarkSample,
         F: Fn(&String) -> bool,
     {
-        let mut true_positives = 0usize;
-        let mut true_negatives = 0usize;
-        let mut false_positives = 0usize;
-        let mut false_negatives = 0usize;
+        let mut matrix = ConfusionMatrix::default();
 
         for sample in samples {
             let expected_vulnerable = sample.expected_vulnerable();
             let detected = analyzer(sample.source_code());
 
             match (expected_vulnerable, detected) {
-                (true, true) => true_positives += 1,
-                (false, false) => true_negatives += 1,
-                (false, true) => false_positives += 1,
-                (true, false) => false_negatives += 1,
+                (true, true) => matrix.true_positive += 1,
+                (false, true) => matrix.false_positive += 1,
+                (false, false) => matrix.true_negative += 1,
+                (true, false) => matrix.false_negative += 1,
             }
         }
 
-        let precision_denominator = true_positives + false_positives;
-
-        let precision = if precision_denominator == 0 {
-            0.0
-        } else {
-            true_positives as f64 / precision_denominator as f64
-        };
-
-        let recall_denominator = true_positives + false_negatives;
-
-        let recall = if recall_denominator == 0 {
-            0.0
-        } else {
-            true_positives as f64 / recall_denominator as f64
-        };
-
-        let negative_denominator = true_negatives + false_positives;
-
-        let fp_rate = if negative_denominator == 0 {
-            0.0
-        } else {
-            false_positives as f64 / negative_denominator as f64
-        };
+        let metrics = calculate_metrics(matrix);
 
         FPMeasurementReport {
             total_samples: samples.len(),
-            true_positives,
-            true_negatives,
-            false_positives,
-            false_negatives,
-            precision,
-            recall,
-            fp_rate,
+            true_positives: matrix.true_positive,
+            true_negatives: matrix.true_negative,
+            false_positives: matrix.false_positive,
+            false_negatives: matrix.false_negative,
+            precision: metrics.precision.unwrap_or(0.0),
+            recall: metrics.recall.unwrap_or(0.0),
+            f1_score: metrics.f1_score.unwrap_or(0.0),
+            accuracy: metrics.accuracy.unwrap_or(0.0),
+            specificity: metrics.specificity.unwrap_or(0.0),
+            balanced_accuracy: metrics.balanced_accuracy.unwrap_or(0.0),
+            fp_rate: metrics.fp_rate.unwrap_or(0.0),
         }
     }
 }

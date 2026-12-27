@@ -1,18 +1,98 @@
 [
-  { "code": "eval(user_input)", "vulnerable": true },
-  { "code": "os.system(request.GET[\"cmd\"])", "vulnerable": true },
-  { "code": "password = \"admin123\"", "vulnerable": true },
-  { "code": "cursor.execute(\"SELECT * FROM users WHERE id=\" + user_id)", "vulnerable": true },
-  { "code": "pickle.loads(user_data)", "vulnerable": true },
-  { "code": "subprocess.call(user_cmd, shell=True)", "vulnerable": true },
-  { "code": "open(request.args[\"file\"]).read()", "vulnerable": true },
-  { "code": "yaml.load(data)", "vulnerable": true },
-  { "code": "print(\"hello world\")", "vulnerable": false },
-  { "code": "x = 1 + 2", "vulnerable": false },
-  { "code": "cursor.execute(\"SELECT * FROM users WHERE id=?\", (user_id,))", "vulnerable": false },
-  { "code": "subprocess.call([\"ls\", \"-la\"])", "vulnerable": false },
-  { "code": "password = os.environ[\"DB_PASSWORD\"]", "vulnerable": false },
-  { "code": "yaml.safe_load(data)", "vulnerable": false },
-  { "code": "hashlib.sha256(password.encode()).hexdigest()", "vulnerable": false },
-  { "code": "open(os.path.basename(filename)).read()", "vulnerable": false }
+  {
+    "id": "sample-0001",
+    "category": "code_execution",
+    "code": "eval(user_input)",
+    "vulnerable": true
+  },
+  {
+    "id": "sample-0002",
+    "category": "command_injection",
+    "code": "os.system(request.GET[\"cmd\"])",
+    "vulnerable": true
+  },
+  {
+    "id": "sample-0003",
+    "category": "hardcoded_secrets",
+    "code": "password = \"admin123\"",
+    "vulnerable": true
+  },
+  {
+    "id": "sample-0004",
+    "category": "sql_injection",
+    "code": "cursor.execute(\"SELECT * FROM users WHERE id=\" + user_id)",
+    "vulnerable": true
+  },
+  {
+    "id": "sample-0005",
+    "category": "unsafe_deserialization",
+    "code": "pickle.loads(user_data)",
+    "vulnerable": true
+  },
+  {
+    "id": "sample-0006",
+    "category": "command_injection",
+    "code": "subprocess.call(user_cmd, shell=True)",
+    "vulnerable": true
+  },
+  {
+    "id": "sample-0007",
+    "category": "path_traversal",
+    "code": "open(request.args[\"file\"]).read()",
+    "vulnerable": true
+  },
+  {
+    "id": "sample-0008",
+    "category": "unsafe_deserialization",
+    "code": "yaml.load(data)",
+    "vulnerable": true
+  },
+  {
+    "id": "sample-0009",
+    "category": "code_execution",
+    "code": "print(\"hello world\")",
+    "vulnerable": false
+  },
+  {
+    "id": "sample-0010",
+    "category": "benign_code",
+    "code": "x = 1 + 2",
+    "vulnerable": false
+  },
+  {
+    "id": "sample-0011",
+    "category": "sql_injection",
+    "code": "cursor.execute(\"SELECT * FROM users WHERE id=?\", (user_id,))",
+    "vulnerable": false
+  },
+  {
+    "id": "sample-0012",
+    "category": "command_injection",
+    "code": "subprocess.call([\"ls\", \"-la\"])",
+    "vulnerable": false
+  },
+  {
+    "id": "sample-0013",
+    "category": "hardcoded_secrets",
+    "code": "password = os.environ[\"DB_PASSWORD\"]",
+    "vulnerable": false
+  },
+  {
+    "id": "sample-0014",
+    "category": "unsafe_deserialization",
+    "code": "yaml.safe_load(data)",
+    "vulnerable": false
+  },
+  {
+    "id": "sample-0015",
+    "category": "benign_code",
+    "code": "hashlib.sha256(password.encode()).hexdigest()",
+    "vulnerable": false
+  },
+  {
+    "id": "sample-0016",
+    "category": "path_traversal",
+    "code": "open(os.path.basename(filename)).read()",
+    "vulnerable": false
+  }
 ]

@@ -1,9 +1,11 @@
-use crate::benchmark::dataset_loader::DatasetLoader;
-use crate::benchmark::report::BenchmarkReport;
+use crate::benchmark::dataset_loader::{DatasetLoader, DatasetSample};
+use crate::benchmark::metrics::{calculate_metrics, ConfusionMatrix};
+use crate::benchmark::report::{BenchmarkReport, CategoryBenchmarkReport};
 use crate::runtime::executor::RuntimeExecutor;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn run_benchmark() -> Result<BenchmarkReport, io::Error> {
@@ -33,7 +35,6 @@ pub fn run_benchmark() -> Result<BenchmarkReport, io::Error> {
     fs::create_dir_all(&benchmark_root)?;
 
     let result = run_samples(&samples, &benchmark_root);
-
     let cleanup_result = fs::remove_dir_all(&benchmark_root);
 
     match (result, cleanup_result) {
@@ -56,71 +57,79 @@ pub fn run_benchmark() -> Result<BenchmarkReport, io::Error> {
     }
 }
 
+fn record_result(matrix: &mut ConfusionMatrix, expected: bool, detected: bool) {
+    match (expected, detected) {
+        (true, true) => matrix.true_positive += 1,
+        (false, true) => matrix.false_positive += 1,
+        (false, false) => matrix.true_negative += 1,
+        (true, false) => matrix.false_negative += 1,
+    }
+}
+
 fn run_samples(
-    samples: &[crate::benchmark::dataset_loader::DatasetSample],
-    benchmark_root: &PathBuf,
+    samples: &[DatasetSample],
+    benchmark_root: &Path,
 ) -> Result<BenchmarkReport, io::Error> {
     let started = std::time::Instant::now();
 
-    let mut true_positive = 0usize;
-    let mut true_negative = 0usize;
-    let mut false_positive = 0usize;
-    let mut false_negative = 0usize;
+    let mut overall = ConfusionMatrix::default();
+    let mut category_matrices: BTreeMap<String, ConfusionMatrix> = BTreeMap::new();
 
     for (index, sample) in samples.iter().enumerate() {
         let sample_path = benchmark_root.join(format!("sample_{:04}.py", index + 1));
 
         fs::write(&sample_path, &sample.code)?;
 
-        let findings = RuntimeExecutor::execute(
-            sample_path
-                .to_str()
-                .ok_or_else(|| io::Error::other("Invalid benchmark sample path"))?,
-        );
+        let sample_path = sample_path
+            .to_str()
+            .ok_or_else(|| io::Error::other("Invalid benchmark sample path"))?;
 
+        let findings = RuntimeExecutor::execute(sample_path);
         let detected = !findings.is_empty();
 
-        match (sample.vulnerable, detected) {
-            (true, true) => true_positive += 1,
-            (false, false) => true_negative += 1,
-            (false, true) => false_positive += 1,
-            (true, false) => false_negative += 1,
-        }
+        record_result(&mut overall, sample.vulnerable, detected);
+
+        let category_matrix = category_matrices
+            .entry(sample.category.clone())
+            .or_default();
+
+        record_result(category_matrix, sample.vulnerable, detected);
     }
 
     let latency_ms = started.elapsed().as_millis();
+    let overall_metrics = calculate_metrics(overall);
 
-    let positive_predictions = true_positive + false_positive;
-    let actual_positives = true_positive + false_negative;
-    let actual_negatives = true_negative + false_positive;
+    let categories = category_matrices
+        .into_iter()
+        .map(|(category, matrix)| {
+            let metrics = calculate_metrics(matrix);
+            let category_report = CategoryBenchmarkReport {
+                total_samples: matrix.total(),
+                true_positive: matrix.true_positive,
+                false_positive: matrix.false_positive,
+                true_negative: matrix.true_negative,
+                false_negative: matrix.false_negative,
+                metrics,
+            };
 
-    let precision = if positive_predictions == 0 {
-        0.0
-    } else {
-        true_positive as f64 / positive_predictions as f64
-    };
-
-    let recall = if actual_positives == 0 {
-        0.0
-    } else {
-        true_positive as f64 / actual_positives as f64
-    };
-
-    let fp_rate = if actual_negatives == 0 {
-        0.0
-    } else {
-        false_positive as f64 / actual_negatives as f64
-    };
+            (category, category_report)
+        })
+        .collect();
 
     Ok(BenchmarkReport {
-        total_samples: samples.len(),
-        true_positive,
-        false_positive,
-        true_negative,
-        false_negative,
-        fp_rate,
-        precision,
-        recall,
+        total_samples: overall.total(),
+        true_positive: overall.true_positive,
+        false_positive: overall.false_positive,
+        true_negative: overall.true_negative,
+        false_negative: overall.false_negative,
+        fp_rate: overall_metrics.fp_rate.unwrap_or(0.0),
+        precision: overall_metrics.precision.unwrap_or(0.0),
+        recall: overall_metrics.recall.unwrap_or(0.0),
+        f1_score: overall_metrics.f1_score.unwrap_or(0.0),
+        accuracy: overall_metrics.accuracy.unwrap_or(0.0),
+        specificity: overall_metrics.specificity.unwrap_or(0.0),
+        balanced_accuracy: overall_metrics.balanced_accuracy.unwrap_or(0.0),
         latency_ms,
+        categories,
     })
 }
